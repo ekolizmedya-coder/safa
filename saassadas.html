@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FİLO YÖNETİM SİSTEMİ V55 - FULL DEMO</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --excel-green: #107c41;
+            --excel-dark: #0b5a2d;
+            --bg-light: #f3f2f1;
+            --border: #d4d4d4;
+            --text: #252423;
+            --white: #ffffff;
+            --error: #d92b2b;
+            --warn: #d97706;
+            --info: #0078d4;
+        }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; margin: 0; background: var(--bg-light); display: flex; height: 100vh; overflow: hidden; color: var(--text); }
+        
+        /* SIDEBAR */
+        .sidebar { width: 270px; background: var(--excel-green); color: white; display: flex; flex-direction: column; border-right: 1px solid var(--excel-dark); flex-shrink: 0; z-index: 1000; }
+        .brand { padding: 15px; background: var(--excel-dark); display:flex; justify-content:center; align-items:center; height: 80px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .brand img { max-width: 200px; max-height: 65px; object-fit: contain; display: block; }
+        .brand-text-fallback { font-size: 20px; font-weight: bold; color: white; display: none; }
+        .brand img:not([src]) + .brand-text-fallback, .brand img[src=""] + .brand-text-fallback { display: block; }
+        .menu { flex:1; overflow-y:visible; padding-top:10px; position: relative; }
+        .menu-cat { font-size: 11px; text-transform: uppercase; color: #a3d4bb; padding: 15px 20px 5px; font-weight: 700; letter-spacing: 0.5px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 5px; }
+        .nav-item { padding: 10px 20px; cursor: pointer; display: flex; align-items: center; gap: 10px; color: #fff; font-size: 13px; border-left: 4px solid transparent; transition:0.2s; position: relative; }
+        .nav-item:hover { background: rgba(255,255,255,0.1); }
+        .nav-item.active { background: #f3f2f1; color: var(--excel-green); border-left-color: var(--excel-dark); font-weight: 600; }
+        
+        /* FLYOUT MENU */
+        .nav-item-wrapper { position: relative; }
+        .flyout-menu { display: none; position: absolute; left: 100%; top: 0; width: 240px; background: var(--excel-dark); box-shadow: 4px 0 10px rgba(0,0,0,0.2); z-index: 9999; }
+        .nav-item-wrapper:hover .flyout-menu { display: block; }
+        .flyout-item { padding: 12px 15px; color: #eee; font-size: 13px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center; gap: 10px; }
+        .flyout-item:hover { background: rgba(255,255,255,0.1); color: white; }
+
+        /* STATS */
+        .sidebar-stats { background: #084e26; padding: 20px; font-size: 12px; border-top: 1px solid rgba(255,255,255,0.1); }
+        .stat-row { margin-bottom: 12px; }
+        .stat-label { display: flex; justify-content: space-between; color: #a3d4bb; margin-bottom: 4px; }
+        .stat-val { color: white; font-weight: bold; }
+        .stat-progress { width: 100%; height: 8px; background: rgba(255,255,255,0.2); border-radius: 4px; overflow: hidden; }
+        .stat-bar-fill { height: 100%; background: #4ade80; width: 0%; transition: width 0.5s; }
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .mini-stat { background: rgba(0,0,0,0.2); padding: 10px; border-radius: 4px; text-align: center; }
+        .mini-stat span { display: block; color: #a3d4bb; font-size: 10px; text-transform: uppercase; }
+        .mini-stat strong { display: block; color: white; font-size: 18px; margin-top: 2px; }
+
+        /* MAIN */
+        .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .header { background: white; padding: 0 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; height: 55px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); flex-shrink: 0; }
+        .header h4 { margin: 0; color: #333; font-weight: 600; font-size: 18px; }
+        .content { padding: 25px; overflow-y: auto; flex: 1; }
+        .page { display: none; animation: fadeIn 0.3s; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* TABLES */
+        .excel-table-container { background: white; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th { text-align: left; padding: 10px; background: #f8f9fa; color: #444; font-weight: 700; border-bottom: 2px solid #ccc; white-space: nowrap; }
+        td { padding: 8px 10px; border-bottom: 1px solid #eee; vertical-align: middle; color: #333; }
+        tr:hover { background-color: #f1f1f1; }
+        tr.passive-row { background-color: #fdf2f2; color: #999; }
+        tr.passive-row td { text-decoration: line-through; }
+
+        /* UI ELEMENTS */
+        .toolbar { margin-bottom: 15px; display: flex; gap: 10px; align-items: center; background: #fff; padding: 8px; border: 1px solid #ddd; border-radius: 4px; }
+        .toolbar-spacer { flex: 1; }
+        .search-box { padding: 6px 10px; border: 1px solid #ccc; border-radius: 3px; font-size: 13px; width: 200px; }
+        .btn { padding: 7px 15px; border: 1px solid var(--excel-green); background: white; color: var(--excel-green); border-radius: 3px; cursor: pointer; font-weight: 600; font-size: 12px; display:flex; align-items:center; gap:6px; transition:0.2s; }
+        .btn:hover { background: var(--excel-green); color: white; }
+        .btn-primary { background: var(--excel-green); color: white; }
+        .btn-excel { border-color: #217346; color: #217346; }
+        .btn-excel:hover { background: #217346; color: white; }
+        .btn-danger { border-color: var(--error); color: var(--error); }
+        .btn-danger:hover { background: var(--error); color: white; }
+        .btn-warn { border-color: var(--warn); color: var(--warn); }
+        .btn-warn:hover { background: var(--warn); color: white; }
+        .btn-file { border-color: var(--info); color: var(--info); }
+        .btn-sold { border-color: var(--sold); color: var(--sold); }
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 10px; font-weight: bold; display:inline-block; text-transform: uppercase; }
+        .bg-active { background: #e6ffec; color: #107c41; border:1px solid #b7ebc7; } 
+        .bg-passive { background: #f3f2f1; color: #666; border:1px solid #ccc; }
+        .bg-contract { background: #f3e8ff; color: #6b21a8; border:1px solid #d8b4fe; } 
+        .bg-wait { background: #fff4ce; color: #795e00; border:1px solid #fce100; } 
+        .bg-bosta { background: #e1dfdd; color: #484644; border:1px solid #8a8886; }
+        .bg-temp { background: #ccfbf1; color: #0f766e; border:1px solid #99f6e4; }
+        .bg-alert { background: #fee2e2; color: #991b1b; border:1px solid #fecaca; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+
+        /* MODALS */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center; }
+        .modal-content { background: white; width: 700px; max-height: 90vh; display: flex; flex-direction: column; border-radius: 6px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .modal-header { background: var(--excel-green); color: white; padding: 15px 20px; font-weight: bold; display: flex; justify-content: space-between; border-radius: 6px 6px 0 0; }
+        .modal-body { padding: 25px; overflow-y: auto; }
+        .modal-footer { padding: 15px; background: #f9f9f9; border-top: 1px solid #eee; display: flex; justify-content: flex-end; gap:10px; border-radius: 0 0 6px 6px; }
+
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; }
+        .form-group { margin-bottom: 5px; }
+        .form-group.full { grid-column: span 3; }
+        .form-group label { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 600; color: #555; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 3px; box-sizing: border-box; font-size: 13px; font-family: 'Segoe UI'; }
+        .req { color: var(--error); font-weight: bold; margin-left: 2px; }
+        .conditional-box { grid-column: span 3; background: #f0f9ff; padding: 15px; border: 1px dashed #0078d4; border-radius: 4px; margin-bottom: 15px; display: none; }
+        .conditional-box.active { display: block; }
+        .file-upload-box { background: #e6f4ea; border: 1px dashed #107c41; padding: 10px; border-radius: 4px; }
+        .multi-select-box { border: 1px solid #ccc; height: 120px; overflow-y: auto; padding: 5px; background: white; grid-column: span 3; }
+        .chk-item { display: block; padding: 3px; font-size: 13px; cursor: pointer; border-bottom:1px solid #eee; }
+        .chk-item:hover { background:#f3f2f1; }
+
+        /* REPORT DASHBOARD & NAV */
+        .stats-upper-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
+        .report-card { background: white; border: 1px solid #d4d4d4; border-radius: 4px; padding: 15px; height: 250px; overflow-y: auto; }
+        .report-title { font-size: 14px; font-weight: bold; color: var(--text); margin-bottom: 10px; border-bottom: 2px solid var(--excel-green); padding-bottom: 5px; position: sticky; top: 0; background: white; }
+        .report-nav-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin-bottom: 20px; }
+        .report-nav-card { background: white; border: 1px solid #ccc; border-radius: 6px; padding: 15px; cursor: pointer; transition: 0.2s; text-align: center; border-bottom: 4px solid transparent; }
+        .report-nav-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .report-nav-card.active { border-bottom-color: var(--excel-green); background: #f0fdf4; }
+        .nav-card-icon { font-size: 20px; margin-bottom: 5px; color: var(--excel-dark); }
+        .nav-card-title { font-weight: bold; font-size: 12px; color: #333; }
+        .nav-card-count { font-size: 18px; font-weight: 800; color: var(--excel-green); margin-top: 5px; }
+
+        .sub-report-section { display: none; animation: fadeIn 0.3s; }
+        .sub-report-section.active { display: block; }
+        .fr-header { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; justify-content: space-between; background: #e6ffec; padding: 10px; border-radius: 4px; border: 1px solid #b7ebc7; }
+        .fr-header h3 { margin: 0; color: var(--excel-dark); font-size: 16px; }
+
+        /* DETAIL & TIMELINE */
+        .detail-container { display: none; grid-template-columns: 1fr 1.5fr; gap: 20px; margin-top: 20px; }
+        .detail-container.active { display: grid; }
+        .detail-card { background: white; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border: 1px solid var(--border); overflow: hidden; margin-bottom: 20px; }
+        .dc-header { background: #f8f9fa; padding: 10px 15px; border-bottom: 1px solid var(--border); font-weight: bold; color: var(--excel-green); display:flex; justify-content:space-between; align-items:center; }
+        .dc-body { padding: 15px; }
+        .info-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #eee; font-size: 13px; }
+        .big-plate { font-size: 24px; font-weight: 800; color: #333; text-align: center; padding: 10px; background: #ffeb3b; border: 2px solid #333; border-radius: 4px; display: inline-block; width: 100%; box-sizing: border-box; }
+        .car-image-box { width: 100%; height: 200px; background: #eee; display: flex; justify-content: center; align-items: center; overflow: hidden; border-radius: 4px; margin-bottom: 10px; position: relative; }
+        .car-image-box img { width: 100%; height: 100%; object-fit: cover; }
+        .status-pill { padding: 5px 15px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; color:white; }
+        .status-card { flex:1; text-align: center; padding:10px; border-radius:4px; color:white; font-size:12px; }
+
+        .timeline { position: relative; margin-top: 10px; padding-left: 20px; border-left: 2px solid #eee; max-height: 300px; overflow-y: auto; }
+        .tl-item { margin-bottom: 15px; position: relative; }
+        .tl-item::before { content: ''; position: absolute; left: -26px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--excel-green); border: 2px solid white; }
+        .tl-date { font-size: 11px; color: #999; }
+        .tl-content { font-size: 13px; font-weight: 600; color: #333; }
+        .tl-type { font-size: 10px; padding: 2px 5px; border-radius: 3px; color: white; margin-left: 5px; }
+        .t-zimmet { background: #107c41; } .t-iade { background: #d92b2b; } .t-bakim { background: #0078d4; } .t-muayene { background: #d97706; } .t-sigorta { background: #6b21a8; } .t-info { background: #666; }
+        .action-group { display: flex; gap: 5px; }
+
+        /* TABS */
+        .modal-tabs { display: flex; border-bottom: 1px solid #ccc; margin-bottom: 15px; }
+        .m-tab { flex: 1; padding: 10px; cursor: pointer; text-align: center; font-weight: 600; border-bottom: 3px solid transparent; color: #666; }
+        .m-tab.active { color: var(--excel-green); border-bottom-color: var(--excel-green); background: #f0fdf4; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .assign-mode-box { display: none; padding: 15px; border: 1px solid #e0e0e0; border-radius: 4px; margin-top: 10px; background: #fafafa; }
+        .assign-mode-box.active { display: block; animation: fadeIn 0.3s; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="brand">
+            <img src="Alyors_Logo_Beyaz.png" alt="ALYORS" onerror="this.style.display='none'; this.nextElementSibling.style.display='block'">
+            <span class="brand-text-fallback">ALYORS FİLO</span>
+        </div>
+        <div class="menu">
+            <div class="menu-cat">Operasyon</div>
+            <div class="nav-item active" onclick="nav('page_assign')"><i class="fas fa-key"></i> Zimmetli/Kiralık Araç Tahsis Etme</div>
+            <div class="nav-item" onclick="nav('page_detail')"><i class="fas fa-desktop"></i> Araç Bilgi Ekranı</div>
+            <div class="nav-item" onclick="nav('page_maint')"><i class="fas fa-tools"></i> Bakım ve Onarım İşlemleri</div>
+            <div class="nav-item" onclick="nav('page_insp')"><i class="fas fa-clipboard-check"></i> Muayene İşlemleri</div>
+            <div class="nav-item" onclick="nav('page_insur')"><i class="fas fa-shield-alt"></i> Sigorta İşlemleri</div>
+
+            <div class="menu-cat">Yönetim & Raporlar</div>
+            <div class="nav-item-wrapper">
+                <div class="nav-item" onclick="nav('page_stats')"><i class="fas fa-chart-bar"></i> Detaylı Raporlar <i class="fas fa-caret-right" style="margin-left:auto; font-size:10px;"></i></div>
+                <div class="flyout-menu">
+                    <div class="flyout-item" onclick="openSubReport('zimmetli')"><i class="fas fa-user-check"></i> Zimmetli ve Geçici Araçlar</div>
+                    <div class="flyout-item" onclick="openSubReport('dis_kiralik')"><i class="fas fa-external-link-alt"></i> Dışarıdan Kiralanan Araçlar</div>
+                    <div class="flyout-item" onclick="openSubReport('grup_kira')"><i class="fas fa-exchange-alt"></i> Kiraya Verilen Araçlar</div>
+                    <div class="flyout-item" onclick="openSubReport('bosta')"><i class="fas fa-parking"></i> Boşta Bekleyen Araçlar</div>
+                </div>
+            </div>
+            <div class="nav-item" onclick="nav('page_contracts')"><i class="fas fa-file-contract"></i> Sözleşmeler</div>
+            
+            <div class="menu-cat">Veri Yönetimi</div>
+            <div class="nav-item" onclick="nav('page_cars')"><i class="fas fa-car"></i> Araç Bilgileri</div>
+            <div class="nav-item" onclick="nav('page_personnel')"><i class="fas fa-users"></i> Personel Bilgileri</div>
+            <div class="nav-item" onclick="nav('page_companies')"><i class="fas fa-building"></i> Şirket Bilgileri</div>
+        </div>
+        <div class="sidebar-stats">
+            <div class="stat-row"><div class="stat-label"><span>Filo Doluluk</span><span class="stat-val" id="st_occupancy_txt">0%</span></div><div class="stat-progress"><div class="stat-bar-fill" id="st_occupancy_bar"></div></div></div>
+            <div class="stat-grid">
+                <div class="mini-stat"><span>ÖZMAL</span><strong id="st_ozmal">0</strong></div>
+                <div class="mini-stat" style="background:rgba(255,255,255,0.1);"><span>LEASING/KİRA</span><strong id="st_leasing" style="color:#fbbf24">0</strong></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="main">
+        <div class="header">
+            <h4 id="pageTitle">Zimmetli/Kiralık Araç Tahsis Etme</h4>
+        </div>
+
+        <div class="content">
+
+            <div id="page_assign" class="page active">
+                <div class="toolbar"><button class="btn btn-primary" onclick="openAssignModal()"><i class="fas fa-key"></i> Yeni Tahsis İşlemi Başlat</button><div class="toolbar-spacer"></div><input type="text" class="search-box" placeholder="Ara..." onkeyup="filterTable(this, 'tblReport')"><button class="btn btn-excel" onclick="exportToExcel('tblReport', 'Tahsis_Raporu')"><i class="fas fa-file-excel"></i> Excel</button></div>
+                <div class="excel-table-container"><table id="t_report"><thead><tr><th>Plaka</th><th>Sahip</th><th>Kullanan</th><th>Durum</th><th>Sözleşme/Zimmet</th><th>İşlem</th></tr></thead><tbody id="tblReport"></tbody></table></div>
+            </div>
+
+            <div id="page_stats" class="page">
+                <div class="stats-upper-grid">
+                    <div class="report-card"><div class="report-title">Şirket Bazlı Dağılım</div><div class="excel-table-container" style="border:none;"><table><thead><tr><th>Şirket</th><th>Özmal</th><th>Leasing</th><th>Toplam</th></tr></thead><tbody id="rep_comp_dist"></tbody></table></div></div>
+                    <div class="report-card"><div class="report-title" style="color:#d92b2b;">Kritik Tarihler (30 Gün)</div><div class="excel-table-container" style="border:none;"><table><thead><tr><th>Plaka</th><th>Tür</th><th>Tarih</th><th>Durum</th></tr></thead><tbody id="rep_critical"></tbody></table></div></div>
+                </div>
+                <div class="report-nav-grid">
+                    <div class="report-nav-card" onclick="openSubReport('zimmetli')" id="card_zimmetli"><div class="nav-card-icon"><i class="fas fa-user-check"></i></div><div class="nav-card-title">Zimmetli ve Geçici Araçlar</div><div class="nav-card-count" id="cnt_zimmetli">0</div></div>
+                    <div class="report-nav-card" onclick="openSubReport('dis_kiralik')" id="card_dis_kiralik"><div class="nav-card-icon"><i class="fas fa-external-link-alt"></i></div><div class="nav-card-title">Dışarıdan Kiralanan Araçlar</div><div class="nav-card-count" id="cnt_dis_kiralik">0</div></div>
+                    <div class="report-nav-card" onclick="openSubReport('grup_kira')" id="card_grup_kira"><div class="nav-card-icon"><i class="fas fa-exchange-alt"></i></div><div class="nav-card-title">Kiraya Verilen Araçlar</div><div class="nav-card-count" id="cnt_grup_kira">0</div></div>
+                    <div class="report-nav-card" onclick="openSubReport('bosta')" id="card_bosta"><div class="nav-card-icon"><i class="fas fa-parking"></i></div><div class="nav-card-title">Boşta Bekleyen Araçlar</div><div class="nav-card-count" id="cnt_bosta">0</div></div>
+                    <div class="report-nav-card" onclick="openSubReport('maint')" id="card_maint"><div class="nav-card-icon"><i class="fas fa-tools"></i></div><div class="nav-card-title">Bakım Durumu</div><div class="nav-card-count" id="cnt_maint">0</div></div>
+                </div>
+                <div id="sub_zimmetli" class="sub-report-section"><div class="fr-header"><h3>Zimmetli ve Geçici Araçlar Listesi</h3><button class="btn btn-excel" onclick="exportToExcel('tblAssignedRep', 'Zimmet_Listesi')">Excel</button></div><div class="excel-table-container"><table id="t_assigned_rep"><thead><tr><th>Plaka</th><th>Personel</th><th>Şirket/Dept</th><th>Tip</th><th>Tarih</th><th>Marka</th><th>KM</th></tr></thead><tbody id="tblAssignedRep"></tbody></table></div></div>
+                <div id="sub_dis_kiralik" class="sub-report-section"><div class="fr-header"><h3>Dışarıdan Kiralanan Araçlar (Leasing)</h3><button class="btn btn-excel" onclick="exportToExcel('tblLeasedRep', 'Dis_Kiralik')">Excel</button></div><div class="excel-table-container"><table id="t_leased_rep"><thead><tr><th>Plaka</th><th>Tedarikçi</th><th>Bağlı Sözleşme</th><th>Bitiş</th><th>Güncel Kullanıcı</th><th>Edinim Türü</th></tr></thead><tbody id="tblLeasedRep"></tbody></table></div></div>
+                <div id="sub_grup_kira" class="sub-report-section"><div class="fr-header"><h3>Grup Şirketlerine Kiraya Verilen Araçlar</h3><button class="btn btn-excel" onclick="exportToExcel('tblRentedOut', 'Grup_Kiralik')">Excel</button></div><div class="excel-table-container"><table id="t_rented"><thead><tr><th>Plaka</th><th>Araç Sahibi</th><th>Kiralanan Şirket</th><th>Sözleşme No</th><th>Sorumlu Personel</th><th>Transfer Tarihi</th><th>Marka/Model</th></tr></thead><tbody id="tblRentedOut"></tbody></table></div></div>
+                <div id="sub_bosta" class="sub-report-section"><div class="fr-header"><h3>Boşta Bekleyen Araçlar</h3><button class="btn btn-excel" onclick="exportToExcel('tblIdle', 'Bosta_Araclar')">Excel</button></div><div class="excel-table-container"><table id="t_idle"><thead><tr><th>Plaka</th><th>Sahip Şirket</th><th>Edinim</th><th>Marka/Model</th><th>KM</th><th>Durum</th></tr></thead><tbody id="tblIdle"></tbody></table></div></div>
+                <div id="sub_maint" class="sub-report-section"><div class="fr-header"><h3>Bakım Takip Raporu (KM Bazlı)</h3><button class="btn btn-excel" onclick="exportToExcel('tblMaintRep', 'Bakim_Takip')">Excel</button></div><div class="excel-table-container"><table id="t_maint_rep"><thead><tr><th>Plaka</th><th>KM</th><th>Son Bakım T.</th><th>Son Bakım KM</th><th>Gelecek Bakım KM</th><th>Kalan KM</th><th>Durum</th></tr></thead><tbody id="tblMaintRep"></tbody></table></div></div>
+            </div>
+
+            <div id="page_maint" class="page"><div class="toolbar"><button class="btn btn-primary" onclick="openMaintModal()">+ Bakım Kaydı</button><div class="toolbar-spacer"></div><input type="text" class="search-box" placeholder="Ara..." onkeyup="filterTable(this, 'tblMaint')"><button class="btn btn-excel" onclick="exportToExcel('tblMaint', 'Bakim')">Excel</button></div><div class="excel-table-container"><table id="t_maint"><thead><tr><th>Plaka</th><th>İşlem Tipi</th><th>Servis</th><th>Giriş</th><th>Çıkış</th><th>KM</th><th>Tutar</th><th>Dosya</th></tr></thead><tbody id="tblMaint"></tbody></table></div></div>
+            <div id="page_insp" class="page"><div class="toolbar"><button class="btn btn-excel" onclick="exportToExcel('tblInsp', 'Muayene')">Excel</button></div><div class="excel-table-container"><table><thead><tr><th>Plaka</th><th>Araç Tipi</th><th>Son Muayene</th><th>Gelecek Muayene</th><th>Durum</th><th>İşlem</th></tr></thead><tbody id="tblInsp"></tbody></table></div></div>
+            <div id="page_insur" class="page"><div class="toolbar"><button class="btn btn-primary" onclick="openInsurModal()">+ Sigorta Ekle</button><div class="toolbar-spacer"></div><input type="text" class="search-box" placeholder="Ara..." onkeyup="filterTable(this, 'tblInsur')"><button class="btn btn-excel" onclick="exportToExcel('tblInsur', 'Sigorta_Listesi')">Excel</button></div><div style="background:#e0f7fa; padding:10px; border:1px solid #26c6da; margin-bottom:10px; font-size:12px;"><i class="fas fa-info-circle"></i> Araç satıldığında kapsamdan çıkarmak için <strong>"Araçları Yönet"</strong> butonunu kullanınız.</div><div class="excel-table-container"><table id="t_insur"><thead><tr><th>Firma</th><th>Başlangıç</th><th>Bitiş</th><th>Araç Sayısı</th><th>Dosya</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody id="tblInsur"></tbody></table></div></div>
+
+            <div id="page_contracts" class="page"><div class="toolbar"><button class="btn btn-primary" onclick="openContractModal()">Yeni Sözleşme</button><div class="toolbar-spacer"></div><input type="text" class="search-box" placeholder="Ara..." onkeyup="filterTable(this, 'tblContracts')"><button class="btn btn-excel" onclick="exportToExcel('tblContracts', 'Sozlesme_Listesi')">Excel</button></div><div class="excel-table-container"><table id="t_contracts"><thead><tr><th>No</th><th>Tip</th><th>Taraf</th><th>Tarihler</th><th>Kota</th><th>Doluluk</th><th>Edinim Türü</th><th>Dosya</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody id="tblContracts"></tbody></table></div></div>
+
+            <div id="page_detail" class="page">
+                <div style="background:white; padding:20px; border-radius:8px; border:1px solid #ccc; display:flex; align-items:center; gap:15px;">
+                    <label style="font-size:12px; font-weight:bold;">ARAÇ SEÇİNİZ:</label>
+                    <select id="selDetailPlate" onchange="loadVehicleDetail()" style="width:250px; padding:8px;"><option value="">Yükleniyor...</option></select>
+                    <button class="btn btn-primary" onclick="loadVehicleDetail()">GÖRÜNTÜLE</button>
+                </div>
+                <div id="detailView" class="detail-container">
+                    <div style="display:grid; gap:20px;">
+                        <div class="detail-card">
+                            <div class="dc-header">ARAÇ KÜNYESİ</div>
+                            <div class="dc-body" style="text-align:center;">
+                                <div class="car-image-box"><img id="d_car_img" src="" onerror="this.style.display='none'"><span id="d_car_ph" style="display:none; color:#ccc; font-size:40px;"><i class="fas fa-car"></i></span></div>
+                                <div class="big-plate" id="d_plate">-</div>
+                                <div id="d_brand_model" style="text-align:center; font-weight:bold; margin-top:5px;">-</div>
+                                <hr><div class="info-row"><span class="info-label">Edinim:</span><span class="info-val" id="d_acq">-</span></div><div class="info-row"><span class="info-label">Sahip:</span><span class="info-val" id="d_owner">-</span></div>
+                            </div>
+                        </div>
+                        <div class="detail-card">
+                            <div class="dc-header">OPERASYONEL</div>
+                            <div class="dc-body">
+                                <div style="text-align:center;"><span id="d_status_badge" class="status-pill">BOŞTA</span></div><br>
+                                <div id="d_user_info_box"></div>
+                            </div>
+                        </div>
+                        <div class="detail-card">
+                             <div class="dc-header">FİNANSAL & DURUM</div>
+                             <div class="dc-body" style="text-align:center;">
+                                 <div style="font-size:12px; color:#666;">Toplam Bakım/Onarım</div>
+                                 <div id="d_total_cost" style="font-size:24px; color:#d92b2b; font-weight:bold;">0 TL</div>
+                                 <hr>
+                                 <div style="display:flex; gap:5px; justify-content:center; margin-top:10px;">
+                                    <div id="card_insp_status" class="status-card">Muayene</div>
+                                    <div id="card_ins_status" class="status-card">Sigorta</div>
+                                    <div id="card_maint_status" class="status-card">Bakım</div>
+                                 </div>
+                                 <div class="info-row" style="margin-top:10px;"><span class="info-label">Bakıma Kalan:</span><span class="info-val" id="d_rem_km">-</span></div>
+                             </div>
+                        </div>
+                    </div>
+                    <div style="display:grid; gap:20px;">
+                        <div class="detail-card" style="height:100%;">
+                            <div class="dc-header">TARİHÇE / LOG KAYITLARI</div>
+                            <div class="dc-body">
+                                <div class="timeline" id="d_timeline"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="page_cars" class="page"><div class="toolbar"><button class="btn btn-primary" onclick="openCarModal()">+ Araç</button><div class="toolbar-spacer"></div><input type="text" class="search-box" placeholder="Ara..." onkeyup="filterTable(this, 'tblCars')"><button class="btn btn-excel" onclick="exportToExcel('tblCars', 'Arac_Listesi')">Excel</button></div><div class="excel-table-container"><table id="t_cars"><thead><tr><th>Plaka</th><th>Marka/Model</th><th>Alım Yapan</th><th>Edinim</th><th>KM</th><th>Dosya</th><th>Durum</th><th>İşlem</th></tr></thead><tbody id="tblCars"></tbody></table></div></div>
+            <div id="page_personnel" class="page"><div class="toolbar"><button class="btn btn-primary" onclick="openPerModal()">+ Personel</button><div class="toolbar-spacer"></div><input type="text" class="search-box" placeholder="Ara..." onkeyup="filterTable(this, 'tblPer')"><button class="btn btn-excel" onclick="exportToExcel('tblPer', 'Personel')">Excel</button></div><div class="excel-table-container"><table id="t_per"><thead><tr><th>Ad Soyad</th><th>Şirket</th><th>Unvan</th><th>Telefon</th><th>Mail</th><th>Durum</th><th>İşlem</th></tr></thead><tbody id="tblPer"></tbody></table></div></div>
+            <div id="page_companies" class="page"><div class="toolbar"><button class="btn" onclick="openCompModal()">+ Şirket</button><div class="toolbar-spacer"></div><input type="text" class="search-box" placeholder="Ara..." onkeyup="filterTable(this, 'tblComp')"><button class="btn btn-excel" onclick="exportToExcel('tblComp', 'Sirketler')">Excel</button></div><div class="excel-table-container"><table id="t_comp"><thead><tr><th>Ad</th><th>Tip</th><th>Cari Kod</th><th>Vergi No</th><th>Hizmet</th><th>Durum</th><th>İşlem</th></tr></thead><tbody id="tblComp"></tbody></table></div></div>
+            <div id="page_leased" class="page"><div class="excel-table-container"><table id="t_leased"><thead><tr><th>Plaka</th><th>Tedarikçi</th><th>Bağlı Sözleşme</th><th>Sözleşme Bitiş</th><th>Güncel Kullanıcı</th></tr></thead><tbody id="tblLeased"></tbody></table></div></div>
+
+        </div>
+    </div>
+
+    <div id="modalAssign" class="modal"><div class="modal-content" style="width:500px;"><div class="modal-header">Tahsis İşlemi <span onclick="closeModal('modalAssign')" style="cursor:pointer">X</span></div><div class="modal-tabs"><div class="m-tab active" onclick="switchTab(0)">Zimmet</div><div class="m-tab" onclick="switchTab(1)">Geçici</div><div class="m-tab" onclick="switchTab(2)">Grup Kira</div></div><div class="modal-body"><div class="form-group full"><label>İşlem Yapılacak Araç <span class="req">*</span></label><select id="ia_car_global" style="font-weight:bold; border:2px solid #107c41;"></select></div><div id="tab_zimmet" class="tab-content active"><div class="form-group full"><label>Personel</label><select id="ia_per_z"></select></div><div class="form-group full"><label>Tarih</label><input type="date" id="ia_date_z"></div><button class="btn btn-primary" style="width:100%;margin-top:10px;" onclick="saveZimmet('standard')">KAYDET</button></div><div id="tab_gecici" class="tab-content"><div class="form-group full"><label>Personel</label><select id="ia_per_g"></select></div><div class="form-group full"><label>Açıklama</label><textarea id="ia_desc_g"></textarea></div><div class="form-group full"><label>Tarih</label><input type="date" id="ia_date_g"></div><button class="btn btn-primary" style="width:100%;margin-top:10px;" onclick="saveZimmet('temp')">KAYDET</button></div><div id="tab_kiralik" class="tab-content"><div class="form-group full"><label>Sözleşme</label><select id="ia_contract_k"></select></div><div class="form-group full"><label>Sorumlu</label><select id="ia_per_k"></select></div><div class="form-group full"><label>Tarih</label><input type="date" id="ia_date_k"></div><button class="btn btn-primary" style="width:100%;margin-top:10px;" onclick="saveZimmet('group')">KAYDET</button></div></div></div></div>
+    <div id="modalCar" class="modal"><div class="modal-content"><div class="modal-header">Araç Ekle <span onclick="closeModal('modalCar')" style="cursor:pointer">X</span></div><div class="modal-body form-grid"><div class="form-group"><label>Tipi <span class="req">*</span></label><select id="ic_veh_type"><option>Binek</option><option>Ticari</option></select></div><div class="form-group"><label>Durum <span class="req">*</span></label><select id="ic_usage_status"><option value="Sıfır">Sıfır</option><option value="İkinciEl">2. El</option></select></div><div class="form-group"><label>Son Muayene <span class="req">*</span></label><input type="date" id="ic_last_insp" onchange="calcInspDate()"></div><div class="form-group"><label>Gelecek Muayene</label><input type="date" id="ic_next_insp" disabled style="background:#eee;"></div><div class="form-group full"><label>Edinim <span class="req">*</span></label><select id="ic_acq" onchange="toggleAcqFields()"><option>Özmal</option><option>Leasing</option><option>Kiralık</option></select></div><div id="box_leasing" class="conditional-box full"><label>Sözleşme Seç <span class="req">*</span></label><select id="ic_ext_contract"></select></div><div id="box_ozmal" class="conditional-box full"><label>Fatura Yükle <span class="req">*</span></label><input type="file" id="ic_invoice_file"></div><div class="form-group"><label>Plaka <span class="req">*</span></label><input id="ic_plate"></div><div class="form-group"><label>Sahip <span class="req">*</span></label><select id="ic_comp"></select></div><div class="form-group"><label>Marka <span class="req">*</span></label><input id="ic_brand"></div><div class="form-group"><label>Model <span class="req">*</span></label><input id="ic_model"></div><div class="form-group"><label>KM <span class="req">*</span></label><input type="number" id="ic_km"></div><div class="form-group"><label>Bakım Per. <span class="req">*</span></label><input type="number" id="ic_maint_int"></div><div class="form-group"><label>Sigorta Bitiş <span class="req">*</span></label><input type="date" id="ic_ins_date"></div></div><div class="modal-footer"><button class="btn btn-primary" onclick="addCar()">KAYDET</button></div></div></div>
+    <div id="modalMaint" class="modal"><div class="modal-content"><div class="modal-header">Bakım Ekle <span onclick="closeModal('modalMaint')" style="cursor:pointer">X</span></div><div class="modal-body form-grid"><div class="form-group full"><label>Araç <span class="req">*</span></label><select id="im_car" onchange="fillCurrentKm()"></select></div><div class="form-group"><label>İşlem</label><select id="im_type"><option>Periyodik Bakım</option><option>Arıza / Onarım</option><option>Lastik</option><option>Hasar / Kaporta</option><option>Muayene Hazırlık</option></select></div><div class="form-group"><label>Servis</label><input id="im_supplier"></div><div class="form-group"><label>Giriş</label><input type="date" id="im_date_in"></div><div class="form-group"><label>Çıkış</label><input type="date" id="im_date_out"></div><div class="form-group"><label>KM</label><input type="number" id="im_km"></div><div class="form-group"><label>Tutar</label><input type="number" id="im_cost"></div><div class="form-group full"><label>Açıklama</label><textarea id="im_desc"></textarea></div><div class="form-group full"><label>Fatura</label><input type="file" id="im_file"></div></div><div class="modal-footer"><button class="btn btn-primary" onclick="saveMaintenance()">KAYDET</button></div></div></div>
+    <div id="modalContract" class="modal"><div class="modal-content"><div class="modal-header">Sözleşme <span onclick="closeModal('modalContract')" style="cursor:pointer">X</span></div><div class="modal-body form-grid"><div class="form-group"><label>No <span class="req">*</span></label><input id="ict_no"></div><div class="form-group"><label>Tip <span class="req">*</span></label><select id="ict_type" onchange="toggleContractLogic()"><option value="">Seçiniz</option><option value="Dış Kiralama">Dış Kiralama</option><option value="Grup İçi">Grup İçi</option></select></div><div id="divContAcq" class="form-group" style="display:none;"><label>Edinim <span class="req">*</span></label><select id="ict_acq_type" onchange="filterSuppliersByAcq()"><option value="">Seçiniz...</option><option value="Leasing">Leasing</option><option value="Kiralık">Kiralık</option></select></div><div class="form-group"><label>Firma <span class="req">*</span></label><select id="ict_party"></select></div><div class="form-group"><label>Kota <span class="req">*</span></label><input type="number" id="ict_quota"></div><div class="form-group"><label>Başlangıç <span class="req">*</span></label><input type="date" id="ict_start"></div><div class="form-group"><label>Bitiş <span class="req">*</span></label><input type="date" id="ict_end"></div><div class="form-group full file-upload-box"><label>Dosya <span class="req">*</span></label><input type="file" id="ict_file"></div></div><div class="modal-footer"><button class="btn btn-primary" onclick="addContract()">KAYDET</button></div></div></div>
+    <div id="modalComp" class="modal"><div class="modal-content"><div class="modal-header">Şirket <span onclick="closeModal('modalComp')" style="cursor:pointer">X</span></div><div class="modal-body form-grid"><div class="form-group"><label>Ad <span class="req">*</span></label><input id="ico_name"></div><div class="form-group"><label>Tip <span class="req">*</span></label><select id="ico_type" onchange="toggleCompFields()"><option value="Grup Şirketi">Grup Şirketi</option><option value="Tedarikçi">Tedarikçi</option></select></div><div class="form-group" id="divCompAcq" style="display:none;"><label>Hizmet <span class="req">*</span></label><select id="ico_acq"><option value="">Seçiniz...</option><option value="Leasing">Leasing</option><option value="Kiralık">Kiralık</option></select></div><div class="form-group"><label>Cari Kod <span class="req">*</span></label><input id="ico_code"></div><div class="form-group"><label>Vergi No <span class="req">*</span></label><input id="ico_tax"></div></div><div class="modal-footer"><button class="btn btn-primary" onclick="addComp()">KAYDET</button></div></div></div>
+    <div id="modalPer" class="modal"><div class="modal-content"><div class="modal-header">Personel <span onclick="closeModal('modalPer')" style="cursor:pointer">X</span></div><div class="modal-body form-grid"><div class="form-group"><label>Ad <span class="req">*</span></label><input id="ip_name"></div><div class="form-group"><label>Soyad <span class="req">*</span></label><input id="ip_surname"></div><div class="form-group"><label>Şirket <span class="req">*</span></label><select id="ip_comp"></select></div><div class="form-group"><label>Unvan</label><input id="ip_title"></div><div class="form-group"><label>E-posta <span class="req">*</span></label><input type="email" id="ip_mail"></div><div class="form-group"><label>Telefon <span class="req">*</span></label><input type="tel" id="ip_phone"></div></div><div class="modal-footer"><button class="btn btn-primary" onclick="addPer()">KAYDET</button></div></div></div>
+    <div id="modalInspRenew" class="modal"><div class="modal-content" style="width:450px;"><div class="modal-header">Muayene Yenileme <span onclick="closeModal('modalInspRenew')" style="cursor:pointer">X</span></div><div class="modal-body form-grid"><input type="hidden" id="insp_car_id"><div class="form-group full" style="background:#e0f2fe; padding:10px;"><label>Araç: <span id="insp_plate_lbl" style="font-weight:bold; color:#0369a1;"></span></label></div><div class="form-group full"><label>Yapılan Tarih <span class="req">*</span></label><input type="date" id="insp_new_date"></div><div class="form-group full"><label>Muayene Bedeli</label><input type="number" id="insp_cost"></div><div class="form-group full file-upload-box"><label>Rapor Dosyası</label><input type="file" id="insp_file"></div></div><div class="modal-footer"><button class="btn btn-primary" onclick="saveInspection()">GÜNCELLE</button></div></div></div>
+    <div id="modalInsur" class="modal"><div class="modal-content"><div class="modal-header">Sigorta Ekle <span onclick="closeModal('modalInsur')" style="cursor:pointer">X</span></div><div class="modal-body form-grid"><div class="form-group"><label>Sigorta Şirketi <span class="req">*</span></label><input id="ins_comp_name"></div><div class="form-group"><label>Başlangıç <span class="req">*</span></label><input type="date" id="ins_start" onchange="autoSetEndDate()"></div><div class="form-group"><label>Bitiş <span class="req">*</span></label><input type="date" id="ins_end"></div><div class="form-group full file-upload-box"><label>Poliçe Dosyası <span class="req">*</span></label><input type="file" id="ins_file"></div><div class="form-group full"><label>Araç Seç <span class="req">*</span></label><div id="ins_plates" class="multi-select-box"></div></div></div><div class="modal-footer"><button class="btn btn-primary" onclick="addInsur()">Kaydet</button></div></div></div>
+    <div id="modalInsDetail" class="modal"><div class="modal-content"><div class="modal-header">Araç Yönetimi <span onclick="closeModal('modalInsDetail')" style="cursor:pointer">X</span></div><div class="modal-body"><input type="hidden" id="manage_ins_id"><div style="margin-bottom:10px;">Poliçeye dahil araçları seçiniz:</div><div id="ins_manage_list" class="multi-select-box" style="height:300px;"></div></div><div class="modal-footer"><button class="btn btn-primary" onclick="saveInsVehicles()">Kaydet</button></div></div></div>
+    <div id="modalSellCar" class="modal"><div class="modal-content"><div class="modal-header">Satış İşlemi <span onclick="closeModal('modalSellCar')" style="cursor:pointer">X</span></div><div class="modal-body form-grid"><div class="form-group full" style="background:#ffebee; color:#c62828; padding:10px;">Araç pasife alınacak ve tüm sözleşmelerden düşülecektir.</div><input type="hidden" id="sell_car_id"><div class="form-group"><label>Satış Tarihi <span class="req">*</span></label><input type="date" id="sell_date"></div><div class="form-group"><label>Tutar <span class="req">*</span></label><input type="number" id="sell_amount"></div><div class="form-group full"><label>Alıcı <span class="req">*</span></label><input type="text" id="sell_buyer"></div></div><div class="modal-footer"><button class="btn btn-danger" onclick="confirmSale()">Satışı Onayla</button></div></div></div>
+
+    <script>
+        // FULL DEMO DATA (V55)
+        let db = JSON.parse(localStorage.getItem('filoV55_Full')) || {
+            companies: [
+                {id:1,name:"ALYORS",type:"Grup Şirketi",isActive:true}, {id:2,name:"ORZAX",type:"Grup Şirketi",isActive:true}, {id:3,name:"NUVITA",type:"Grup Şirketi",isActive:true},
+                {id:4,name:"AVIS",type:"Tedarikçi",acqType:"Leasing",isActive:true}, {id:5,name:"INTERCITY",type:"Tedarikçi",acqType:"Kiralık",isActive:true}, {id:6,name:"LEASEPLAN",type:"Tedarikçi",acqType:"Leasing",isActive:true},
+                {id:7,name:"GARENTA",type:"Tedarikçi",acqType:"Kiralık",isActive:true}
+            ],
+            personnel: [
+                {id:1,name:"Ahmet Yılmaz",surname:"Yılmaz",comp:"ALYORS",title:"Genel Müdür",phone:"05321112233",mail:"ahmet@alyors.com",isActive:true},
+                {id:2,name:"Mehmet Demir",surname:"Demir",comp:"ORZAX",title:"Satış Müdürü",phone:"05322223344",mail:"mehmet@orzax.com",isActive:true},
+                {id:3,name:"Ayşe Kaya",surname:"Kaya",comp:"NUVITA",title:"İK Uzmanı",phone:"05323334455",mail:"ayse@nuvita.com",isActive:true},
+                {id:4,name:"Zeynep Işık",surname:"Işık",comp:"ALYORS",title:"Pazarlama Direktörü",phone:"05324445566",mail:"zeynep@alyors.com",isActive:true},
+                {id:5,name:"Ali Veli",surname:"Veli",comp:"ORZAX",title:"Bölge Müdürü",phone:"05325556677",mail:"ali@orzax.com",isActive:true},
+                {id:6,name:"Fatma Çelik",surname:"Çelik",comp:"NUVITA",title:"Finans Uzmanı",phone:"05326667788",mail:"fatma@nuvita.com",isActive:true},
+                {id:7,name:"Burak Deniz",surname:"Deniz",comp:"ALYORS",title:"Lojistik Şefi",phone:"05327778899",mail:"burak@alyors.com",isActive:true},
+                {id:8,name:"Cem Yılmaz",surname:"Yılmaz",comp:"ORZAX",title:"Saha Sorumlusu",phone:"05328889900",mail:"cem@orzax.com",isActive:true},
+                {id:9,name:"Selin Koç",surname:"Koç",comp:"NUVITA",title:"Eczane Temsilcisi",phone:"05329990011",mail:"selin@nuvita.com",isActive:true},
+                {id:10,name:"Emre Can",surname:"Can",comp:"ALYORS",title:"Bilgi İşlem",phone:"05320001122",mail:"emre@alyors.com",isActive:true},
+                {id:11,name:"Deniz Ak",surname:"Ak",comp:"ORZAX",title:"Stajyer",phone:"05321113344",mail:"deniz@orzax.com",isActive:true},
+                {id:12,name:"Okan Buruk",surname:"Buruk",comp:"NUVITA",title:"Depo Sorumlusu",phone:"05322224455",mail:"okan@nuvita.com",isActive:true},
+                {id:13,name:"Sergen Yalçın",surname:"Yalçın",comp:"ALYORS",title:"Güvenlik",phone:"05323335566",mail:"sergen@alyors.com",isActive:true},
+                {id:14,name:"Fatih Terim",surname:"Terim",comp:"ORZAX",title:"Danışman",phone:"05324446677",mail:"fatih@orzax.com",isActive:true},
+                {id:15,name:"Şenol Güneş",surname:"Güneş",comp:"NUVITA",title:"Eğitim Müdürü",phone:"05325557788",mail:"senol@nuvita.com",isActive:true},
+                {id:16,name:"Arda Turan",surname:"Turan",comp:"ALYORS",title:"Spor Müdürü",phone:"05326668899",mail:"arda@alyors.com",isActive:true},
+                {id:17,name:"Mesut Özil",surname:"Özil",comp:"ORZAX",title:"Yurt Dışı Sorumlusu",phone:"05327779900",mail:"mesut@orzax.com",isActive:true},
+                {id:18,name:"Volkan Demirel",surname:"Demirel",comp:"NUVITA",title:"Bölge Şefi",phone:"05328880011",mail:"volkan@nuvita.com",isActive:true},
+                {id:19,name:"Sabri Sarıoğlu",surname:"Sarıoğlu",comp:"ALYORS",title:"Saha Personeli",phone:"05329991122",mail:"sabri@alyors.com",isActive:true},
+                {id:20,name:"Tuncay Şanlı",surname:"Şanlı",comp:"ORZAX",title:"Etkinlik Yöneticisi",phone:"05320002233",mail:"tuncay@orzax.com",isActive:true}
+            ],
+            contracts: [
+                {id:101,no:"AVIS-2024-LEAS",type:"Dış Kiralama",acqType:"Leasing",party:"AVIS",quota:10,start:"2024-01-01",end:"2026-01-01",fileName:"sozlesme_avis.pdf",isActive:true},
+                {id:102,no:"INT-2024-RENT",type:"Dış Kiralama",acqType:"Kiralık",party:"INTERCITY",quota:5,start:"2024-06-01",end:"2025-06-01",fileName:"sozlesme_int.pdf",isActive:true},
+                {id:103,no:"LSP-2023-FULL",type:"Dış Kiralama",acqType:"Leasing",party:"LEASEPLAN",quota:8,start:"2023-01-01",end:"2025-01-01",fileName:"sozlesme_lp.pdf",isActive:true},
+                {id:104,no:"GAR-2024-RENT",type:"Dış Kiralama",acqType:"Kiralık",party:"GARENTA",quota:3,start:"2024-03-01",end:"2025-03-01",fileName:"sozlesme_gar.pdf",isActive:true},
+                {id:201,no:"TRF-ORZ-01",type:"Grup İçi",party:"ORZAX",quota:5,start:"2024-01-01",end:"2025-01-01",fileName:"protokol_orz.pdf",isActive:true},
+                {id:202,no:"TRF-NUV-01",type:"Grup İçi",party:"NUVITA",quota:4,start:"2024-02-01",end:"2025-02-01",fileName:"protokol_nuv.pdf",isActive:true}
+            ],
+            cars: [
+                {id:1,plate:"34 ALY 01",brand:"Fiat",model:"Egea",year:2023,owner:"ALYORS",acq:"Özmal",km:45000,maintInt:15000,lastMaintKm:45000,lastMaintDate:"2023-12-01",insDate:"2024-12-31",inspDate:"2025-06-01",userId:1,isActive:true,logs:[{date:"2023-01-01",text:"Alındı",type:"info"}]},
+                {id:2,plate:"34 ALY 02",brand:"Renault",model:"Clio",year:2022,owner:"ALYORS",acq:"Özmal",km:20000,maintInt:20000,lastMaintKm:15000,insDate:"2025-01-01",inspDate:"2025-06-01",userId:2,isActive:true,logs:[]},
+                {id:3,plate:"34 ORZ 03",brand:"Ford",model:"Courier",year:2021,owner:"ALYORS",acq:"Özmal",km:80000,maintInt:15000,lastMaintKm:60000,insDate:"2024-05-01",inspDate:"2024-10-01",userId:3,internalContId:201,isActive:true,logs:[]},
+                {id:4,plate:"34 NUV 04",brand:"Toyota",model:"Corolla",year:2023,owner:"ALYORS",acq:"Özmal",km:10000,maintInt:15000,lastMaintKm:0,insDate:"2025-02-01",inspDate:"2026-02-01",userId:4,internalContId:202,isActive:true,logs:[]},
+                {id:5,plate:"34 AVS 05",brand:"BMW",model:"320i",year:2024,owner:"ALYORS",acq:"Leasing",externalContId:101,km:5000,maintInt:20000,lastMaintKm:0,insDate:"2025-01-01",inspDate:"2027-01-01",userId:5,isActive:true,logs:[]},
+                {id:6,plate:"34 BOŞ 06",brand:"Fiat",model:"Doblo",year:2020,owner:"ALYORS",acq:"Özmal",km:120000,maintInt:15000,lastMaintKm:105000,insDate:"2024-01-01",inspDate:"2024-01-01",userId:null,isActive:true,logs:[]},
+                {id:7,plate:"34 TST 07",brand:"Volkswagen",model:"Passat",year:2021,owner:"ALYORS",acq:"Özmal",km:90000,maintInt:15000,lastMaintKm:75000,insDate:"2025-03-01",inspDate:"2025-03-01",userId:6,isActive:true,logs:[]},
+                {id:8,plate:"34 GEC 08",brand:"Opel",model:"Astra",year:2019,owner:"ALYORS",acq:"Özmal",km:150000,maintInt:15000,lastMaintKm:130000,insDate:"2024-06-01",inspDate:"2024-06-01",userId:7,isTemp:true,tempDesc:"İkame Araç",isActive:true,logs:[]},
+                {id:9,plate:"34 YN 09",brand:"Peugeot",model:"3008",year:2023,owner:"ALYORS",acq:"Leasing",externalContId:101,km:15000,maintInt:15000,lastMaintKm:0,insDate:"2026-01-01",inspDate:"2026-01-01",userId:8,isActive:true,logs:[]},
+                {id:10,plate:"34 SON 10",brand:"Honda",model:"Civic",year:2022,owner:"ALYORS",acq:"Özmal",km:35000,maintInt:10000,lastMaintKm:30000,insDate:"2025-05-01",inspDate:"2025-05-01",userId:9,isActive:true,logs:[]},
+                {id:11,plate:"34 INT 11",brand:"Ford",model:"Focus",year:2022,owner:"ALYORS",acq:"Kiralık",externalContId:102,km:25000,maintInt:15000,lastMaintKm:15000,userId:10,isActive:true,logs:[]},
+                {id:12,plate:"34 INT 12",brand:"Hyundai",model:"i20",year:2023,owner:"ALYORS",acq:"Kiralık",externalContId:102,km:8000,maintInt:15000,lastMaintKm:0,userId:11,isActive:true,logs:[]},
+                {id:13,plate:"34 LSP 13",brand:"Mercedes",model:"E200",year:2021,owner:"ALYORS",acq:"Leasing",externalContId:103,km:60000,maintInt:20000,lastMaintKm:40000,userId:12,isActive:true,logs:[]},
+                {id:14,plate:"34 LSP 14",brand:"Audi",model:"A4",year:2022,owner:"ALYORS",acq:"Leasing",externalContId:103,km:45000,maintInt:15000,lastMaintKm:30000,userId:13,isActive:true,logs:[]},
+                {id:15,plate:"34 GAR 15",brand:"Renault",model:"Megane",year:2023,owner:"ALYORS",acq:"Kiralık",externalContId:104,km:12000,maintInt:20000,lastMaintKm:0,userId:14,isActive:true,logs:[]},
+                {id:16,plate:"34 GAR 16",brand:"Fiat",model:"Egea",year:2023,owner:"ALYORS",acq:"Kiralık",externalContId:104,km:18000,maintInt:20000,lastMaintKm:0,userId:15,isActive:true,logs:[]},
+                {id:17,plate:"34 BOŞ 17",brand:"Citroen",model:"C3",year:2020,owner:"ALYORS",acq:"Özmal",km:95000,maintInt:15000,lastMaintKm:90000,userId:null,isActive:true,logs:[]},
+                {id:18,plate:"34 BOŞ 18",brand:"Dacia",model:"Duster",year:2021,owner:"ALYORS",acq:"Özmal",km:70000,maintInt:20000,lastMaintKm:60000,userId:null,isActive:true,logs:[]},
+                {id:19,plate:"34 BOŞ 19",brand:"Skoda",model:"Superb",year:2022,owner:"ALYORS",acq:"Özmal",km:50000,maintInt:15000,lastMaintKm:45000,userId:null,isActive:true,logs:[]},
+                {id:20,plate:"34 BOŞ 20",brand:"Volkswagen",model:"Golf",year:2023,owner:"ALYORS",acq:"Özmal",km:20000,maintInt:15000,lastMaintKm:15000,userId:null,isActive:true,logs:[]}
+            ],
+            insurances: [
+                {id:1,comp:"AK SİGORTA",start:"2024-01-01",end:"2025-01-01",plates:["34 ALY 01","34 ALY 02","34 ORZ 03"],fileName:"police1.pdf"},
+                {id:2,comp:"ALLIANZ",start:"2023-06-01",end:"2024-06-01",plates:["34 BOŞ 06"],fileName:"police2.pdf"},
+                {id:3,comp:"ANADOLU SİGORTA",start:"2024-03-01",end:"2025-03-01",plates:["34 TST 07", "34 GEC 08"],fileName:"police3.pdf"},
+                {id:4,comp:"MAPFRE",start:"2024-01-01",end:"2025-01-01",plates:["34 SON 10"],fileName:"police4.pdf"}
+            ],
+            maintenance: [
+                {id:1, carPlate:"34 ALY 01", type:"Periyodik Bakım", supplier:"Oto Koç", dateIn:"2023-12-01", km:45000, cost:5000, file:"fatura1.pdf"},
+                {id:2, carPlate:"34 ORZ 03", type:"Lastik", supplier:"LastikPark", dateIn:"2023-11-01", km:55000, cost:8000, file:"fatura2.pdf"},
+                {id:3, carPlate:"34 BOŞ 06", type:"Arıza / Onarım", supplier:"Sanayi", dateIn:"2023-10-01", km:110000, cost:2500, file:"fatura3.pdf"},
+                {id:4, carPlate:"34 ALY 01", type:"Hasar / Kaporta", supplier:"Yetkili Servis", dateIn:"2023-06-01", km:30000, cost:15000, file:"fatura4.pdf"},
+                {id:5, carPlate:"34 TST 07", type:"Periyodik Bakım", supplier:"Doğuş Oto", dateIn:"2023-09-01", km:75000, cost:6000, file:"fatura5.pdf"}
+            ]
+        };
+        function saveDB() { localStorage.setItem('filoV55_Full', JSON.stringify(db)); renderAll(); updateSidebarStats(); }
+        function nav(id) { 
+            document.querySelectorAll('.page').forEach(p=>p.classList.remove('active')); document.getElementById(id).classList.add('active'); 
+            document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active')); 
+            let t="Filo"; if(id==='page_assign')t="Zimmetli/Kiralık Araç Tahsis Etme"; else if(id==='page_stats')t="Detaylı Raporlar"; else if(id==='page_insur')t="Sigorta İşlemleri"; else if(id==='page_insp')t="Muayene İşlemleri"; else if(id==='page_maint')t="Bakım ve Onarım İşlemleri";
+            document.getElementById('pageTitle').innerText=t; 
+            if(id==='page_detail') populateDetailSelect(); if(id==='page_stats') renderNewReports(); if(id==='page_insp') renderInspectionTable(); if(id==='page_insur') renderInsuranceTable(); if(id==='page_maint') renderMaintTable();
+        }
+        function renderAll() { renderCars(); renderReport(); renderLeased(); renderContracts(); renderData(); renderNewReports(); renderInspectionTable(); renderInsuranceTable(); renderMaintTable(); }
+        function updateSidebarStats() { const total = db.cars.filter(c=>c.isActive).length; const assigned = db.cars.filter(c=>c.isActive && (c.userId||c.internalContId)).length; document.getElementById('st_ozmal').innerText=db.cars.filter(c=>c.isActive&&c.acq==='Özmal').length; document.getElementById('st_leasing').innerText=db.cars.filter(c=>c.isActive&&(c.acq==='Leasing'||c.acq==='Kiralık')).length; let occ = total>0?Math.round((assigned/total)*100):0; document.getElementById('st_occupancy_txt').innerText=occ+"%"; document.getElementById('st_occupancy_bar').style.width=occ+"%"; }
+
+        // --- IMAGE LOGIC ---
+        function getCarImage(brand, model, year) { return `https://commons.wikimedia.org/w/index.php?title=Special:Redirect/file/${brand}_${model}.jpg&width=400`; }
+
+        // --- REPORT NAVIGATION ---
+        function openSubReport(type) {
+            nav('page_stats');
+            setTimeout(() => {
+                document.querySelectorAll('.sub-report-section').forEach(el => el.classList.remove('active'));
+                document.querySelectorAll('.report-nav-card').forEach(el => el.classList.remove('active'));
+                const sec = document.getElementById('sub_'+type);
+                const card = document.getElementById('card_'+type);
+                if(sec) sec.classList.add('active');
+                if(card) card.classList.add('active');
+                updateReportCounts();
+            }, 50);
+        }
+        function updateReportCounts() {
+            document.getElementById('cnt_zimmetli').innerText = db.cars.filter(c=>c.isActive && c.userId && !c.internalContId).length;
+            document.getElementById('cnt_dis_kiralik').innerText = db.cars.filter(c=>c.isActive && (c.acq==="Leasing"||c.acq==="Kiralık")).length;
+            document.getElementById('cnt_grup_kira').innerText = db.cars.filter(c=>c.isActive && c.internalContId).length;
+            document.getElementById('cnt_bosta').innerText = db.cars.filter(c=>c.isActive && !c.userId && !c.internalContId).length;
+            let dueCount = 0; db.cars.forEach(c => { let nextKm = (parseInt(c.lastMaintKm)||0) + (parseInt(c.maintInt)||15000); if((nextKm - c.km) < 1000) dueCount++; });
+            document.getElementById('cnt_maint').innerText = dueCount;
+        }
+
+        // --- DETAIL LOGIC ---
+        function populateDetailSelect(){const s=document.getElementById('selDetailPlate');s.innerHTML='<option value="">Seç</option>';db.cars.filter(c=>c.isActive).forEach(c=>s.innerHTML+=`<option value="${c.id}">${c.plate}</option>`);}
+        function loadVehicleDetail(){
+            const id=document.getElementById('selDetailPlate').value; const c=db.cars.find(x=>x.id==id); const div=document.getElementById('detailView'); if(!c){div.classList.remove('active');return;} div.classList.add('active');
+            document.getElementById('d_plate').innerText=c.plate; document.getElementById('d_brand_model').innerText=c.brand + ' ' + c.model + ' (' + (c.year||'-') + ')'; document.getElementById('d_acq').innerText=c.acq; document.getElementById('d_owner').innerText=c.owner;
+            const img = document.getElementById('d_car_img'); const ph = document.getElementById('d_car_ph'); img.src = getCarImage(c.brand, c.model, c.year); img.onerror = function(){ img.style.display='none'; ph.style.display='block'; }; img.onload = function(){ img.style.display='block'; ph.style.display='none'; };
+            const badge=document.getElementById('d_status_badge'); const ubox=document.getElementById('d_user_info_box');
+            if(c.userId){ const p=db.personnel.find(x=>x.id==c.userId); badge.innerText=c.isTemp?"GEÇİCİ":(c.owner===p.comp?"ZİMMETLİ":"GRUP KİRA"); badge.style.background="#107c41"; ubox.innerHTML = `<div class="info-row"><span class="info-label">Kullanıcı:</span><span class="info-val">${p.name}</span></div><div class="info-row"><span class="info-label">Şirket:</span><span class="info-val">${p.comp}</span></div>`; } else { badge.innerText="BOŞTA"; badge.style.background="#ccc"; ubox.innerHTML=""; }
+            const tl = document.getElementById('d_timeline'); tl.innerHTML=''; if(c.logs) c.logs.forEach(l => { let cls = l.type==='zimmet'?'t-zimmet':(l.type==='iade'?'t-iade':'t-bakim'); tl.innerHTML += `<div class="tl-item"><span class="tl-type ${cls}">${l.type}</span> <span class="tl-date">${l.date}</span><div class="tl-content">${l.text}</div></div>`; });
+            let totalCost = 0; db.maintenance.filter(m=>m.carPlate===c.plate).forEach(m => totalCost += parseFloat(m.cost)); document.getElementById('d_total_cost').innerText = totalCost.toLocaleString('tr-TR') + ' TL';
+            let nextKm = (parseInt(c.lastMaintKm)||0) + (parseInt(c.maintInt)||15000); let remKm = nextKm - c.km;
+            document.getElementById('d_rem_km').innerText = remKm + " km"; document.getElementById('d_rem_km').style.color = remKm<1000?'red':'black';
+            let maintColor = remKm < 1000 ? '#d92b2b' : '#107c41'; document.getElementById('card_maint_status').style.backgroundColor = maintColor;
+            setCardStatus('card_insp_status', c.inspDate); setCardStatus('card_ins_status', c.insDate);
+        }
+        function setCardStatus(id, dateStr) { const el = document.getElementById(id); if(!dateStr) { el.style.backgroundColor='#ccc'; return; } const diff = (new Date(dateStr) - new Date()) / (1000*60*60*24); el.style.backgroundColor = diff < 0 ? '#d92b2b' : (diff < 30 ? '#d97706' : '#107c41'); }
+
+        // --- RENDERERS ---
+        function renderNewReports() {
+            const tR = document.getElementById('tblRentedOut'); tR.innerHTML=''; db.cars.filter(c=>c.isActive && c.internalContId).forEach(c => { const ct = db.contracts.find(x=>x.id==c.internalContId); const p = db.personnel.find(x=>x.id==c.userId); tR.innerHTML += `<tr><td>${c.plate}</td><td>${c.owner}</td><td>${ct?ct.party:'-'}</td><td>${ct?ct.no:'-'}</td><td>${p?p.name:'-'}</td><td>${c.assignDate||'-'}</td><td>${c.brand} ${c.model}</td></tr>`; });
+            const tA = document.getElementById('tblAssignedRep'); tA.innerHTML=''; db.cars.filter(c=>c.isActive && c.userId && !c.internalContId).forEach(c => { const p = db.personnel.find(x=>x.id==c.userId); let type = c.isTemp ? 'GEÇİCİ' : 'STANDART'; tA.innerHTML += `<tr><td>${c.plate}</td><td>${p?p.name:'-'}</td><td>${p?p.comp+'/'+p.comp:'-'}</td><td>${type}</td><td>${c.assignDate||'-'}</td><td>${c.brand}</td><td>${c.km}</td></tr>`; });
+            const tI = document.getElementById('tblIdle'); tI.innerHTML=''; db.cars.filter(c=>c.isActive && !c.userId && !c.internalContId).forEach(c => { tI.innerHTML += `<tr><td>${c.plate}</td><td>${c.owner}</td><td>${c.acq}</td><td>${c.brand} ${c.model}</td><td>${c.km}</td><td>MERKEZ</td></tr>`; });
+            const tL = document.getElementById('tblLeasedRep'); tL.innerHTML=''; db.cars.filter(c=>c.isActive && (c.acq==="Leasing"||c.acq==="Kiralık")).forEach(c=>{ let ci='-',sp='-',en='-'; if(c.externalContId){const ct=db.contracts.find(x=>x.id==c.externalContId);if(ct){ci=ct.no;sp=ct.party;en=ct.end;}} let u=c.userId?db.personnel.find(x=>x.id==c.userId).name:'Boşta'; tL.innerHTML+=`<tr><td>${c.plate}</td><td>${sp}</td><td>${ci}</td><td>${en}</td><td>${u}</td><td>${c.acq}</td></tr>`; });
+            const tM = document.getElementById('tblMaintRep'); tM.innerHTML=''; db.cars.filter(c=>c.isActive).forEach(c => { let nextKm = (parseInt(c.lastMaintKm)||0) + (parseInt(c.maintInt)||15000); let rem = nextKm - c.km; let color = rem < 1000 ? 'red' : 'green'; tM.innerHTML += `<tr><td>${c.plate}</td><td>${c.km}</td><td>${c.lastMaintDate||'-'}</td><td>${c.lastMaintKm||0}</td><td>${nextKm}</td><td style="color:${color};font-weight:bold;">${rem}</td><td>${rem<0?'GEÇTİ':'NORMAL'}</td></tr>`; });
+            if(!document.querySelector('.sub-report-section.active')) openSubReport('zimmetli');
+            const compCounts={}; db.cars.forEach(c=>{if(!c.isActive)return; if(!compCounts[c.owner])compCounts[c.owner]={o:0,l:0}; if(c.acq==='Özmal')compCounts[c.owner].o++; else compCounts[c.owner].l++;}); let h1=""; for(let [k,v] of Object.entries(compCounts)) h1+=`<tr><td>${k}</td><td>${v.o}</td><td>${v.l}</td><td>${v.o+v.l}</td></tr>`; document.getElementById('rep_comp_dist').innerHTML=h1||"<tr><td>Veri Yok</td></tr>"; let h2=""; const today=new Date(); db.cars.forEach(c=>{ if(c.isActive && c.insDate && new Date(c.insDate)-today < 30*86400000) h2+=`<tr><td>${c.plate}</td><td>Sigorta</td><td>${c.insDate}</td><td style="color:red">Yaklaşıyor</td></tr>`; }); document.getElementById('rep_critical').innerHTML=h2||"<tr><td>Risk Yok</td></tr>";
+            updateReportCounts();
+        }
+
+        // --- CORE FUNCTIONS ---
+        function validate(ids){for(let id of ids)if(!document.getElementById(id).value)return false; return true;}
+        function downloadSim(f){alert("İndiriliyor: "+f);}
+        function filterTable(i,tId){const f=i.value.toUpperCase();const tr=document.getElementById(tId).getElementsByTagName("tr");for(let j=0;j<tr.length;j++){const td=tr[j].getElementsByTagName("td");if(td.length){let txt="";for(let d of td)txt+=d.textContent;tr[j].style.display=txt.toUpperCase().indexOf(f)>-1?"":"none";}}}
+        function exportToExcel(tId,fn){const t=document.getElementById(tId);let c=["\uFEFF"];const r=t.querySelectorAll("tr");for(let i=0;i<r.length;i++){if(r[i].style.display!=='none'){let w=[],d=r[i].querySelectorAll("td,th");for(let j=0;j<d.length-(tId==='tblContracts'||tId==='tblReport'||tId==='tblCars'||tId==='tblPer'||tId==='tblComp'?1:0);j++)w.push(d[j].innerText.replace(/(\r\n|\n|\r)/gm,""));c.push(w.join(";"));}}const b=new Blob([c.join("\n")],{type:"text/csv"});const a=document.createElement("a");a.download=fn+".csv";a.href=window.URL.createObjectURL(b);document.body.appendChild(a);a.click();}
+        function openAssignModal(){ const s=document.getElementById('ia_car_global'); s.innerHTML='<option value="">Seçiniz...</option>'; db.cars.filter(c=>!c.userId && !c.internalContId && c.isActive).forEach(c=>s.innerHTML+=`<option value="${c.id}">${c.plate}</option>`); const pOpts = db.personnel.filter(x=>x.isActive).map(x=>`<option value="${x.id}">${x.name}</option>`).join(''); ['ia_per_z','ia_per_g','ia_per_k'].forEach(id=>document.getElementById(id).innerHTML='<option value="">Seçiniz...</option>'+pOpts); const kSel=document.getElementById('ia_contract_k'); kSel.innerHTML='<option value="">Seçiniz...</option>'; db.contracts.filter(c=>c.type==='Grup İçi' && c.isActive).forEach(c=>kSel.innerHTML+=`<option value="${c.id}">${c.no} - ${c.party}</option>`); document.getElementById('ia_mode').value='standard'; toggleAssignMode(); document.getElementById('modalAssign').style.display='flex'; }
+        function toggleAssignMode() { const mode = document.getElementById('ia_mode').value; document.querySelectorAll('.assign-mode-box').forEach(b => b.classList.remove('active')); if(mode === 'standard') document.getElementById('box_standard').classList.add('active'); if(mode === 'temp') document.getElementById('box_temp').classList.add('active'); if(mode === 'group') document.getElementById('box_group').classList.add('active'); }
+        function saveAllocation() { const mode=document.getElementById('ia_mode').value; const cid=document.getElementById('ia_car_global').value; if(!cid)return alert("Araç seçiniz"); const car=db.cars.find(x=>x.id==cid); if(mode==='standard'){if(!validate(['ia_per_z','ia_date_z']))return alert("Eksik"); car.userId=document.getElementById('ia_per_z').value; car.isTemp=false; car.assignDate=document.getElementById('ia_date_z').value;} else if(mode==='temp'){if(!validate(['ia_per_g','ia_date_g']))return alert("Eksik"); car.userId=document.getElementById('ia_per_g').value; car.isTemp=true; car.tempDesc=document.getElementById('ia_desc_g').value; car.assignDate=document.getElementById('ia_date_g').value;} else {if(!validate(['ia_contract_k','ia_per_k']))return alert("Eksik"); car.internalContId=document.getElementById('ia_contract_k').value; car.userId=document.getElementById('ia_per_k').value; car.assignDate=document.getElementById('ia_date_k').value;} closeModal('modalAssign'); saveDB(); }
+        function openCarModal() { populateComps('ic_comp', 'Grup Şirketi'); toggleAcqFields(); document.getElementById('modalCar').style.display='flex'; }
+        function toggleAcqFields() { const val = document.getElementById('ic_acq').value; document.getElementById('box_leasing').style.display=(val==='Leasing'||val==='Kiralık')?'block':'none'; document.getElementById('box_ozmal').style.display=val==='Özmal'?'block':'none'; if(val!=='Özmal'&&val)populateExternalContracts('ic_ext_contract', val); }
+        function populateExternalContracts(id, t) { const el=document.getElementById(id); el.innerHTML='<option value="">Seç</option>'; db.contracts.filter(c=>c.acqType===t&&c.isActive).forEach(c=>el.innerHTML+=`<option value="${c.id}">${c.no}</option>`); }
+        function addCar(){ const reqs = ['ic_plate','ic_comp','ic_brand','ic_model','ic_acq','ic_veh_type','ic_usage_status','ic_last_insp']; if(!validate(reqs)) return alert("Tüm alanlar zorunlu!"); const acq = document.getElementById('ic_acq').value; let extId=null, fName=null; if(acq!=='Özmal') { if(!validate(['ic_ext_contract'])) return alert("Sözleşme seçin"); extId=parseInt(document.getElementById('ic_ext_contract').value); } else { const fin = document.getElementById('ic_invoice_file'); if(fin.files.length===0) return alert("Fatura yükleyin"); fName=fin.files[0].name; } db.cars.push({id:Date.now(), plate:document.getElementById('ic_plate').value.toUpperCase(), owner:document.getElementById('ic_comp').value, brand:document.getElementById('ic_brand').value, model:document.getElementById('ic_model').value, acq:acq, type:document.getElementById('ic_veh_type').value, usage:document.getElementById('ic_usage_status').value, lastInspDate:document.getElementById('ic_last_insp').value, nextInspDate:document.getElementById('ic_next_insp').value, km:document.getElementById('ic_km').value, maintInt:document.getElementById('ic_maint_int').value, insDate:document.getElementById('ic_ins_date').value, externalContId:extId, invoiceName:fName, userId:null, isActive:true}); closeModal('modalCar'); saveDB(); }
+        function openContractModal(){ document.getElementById('ict_type').value=""; toggleContractLogic(); document.getElementById('modalContract').style.display='flex'; }
+        function toggleContractLogic() { const t=document.getElementById('ict_type').value; if(t==='Dış Kiralama'){document.getElementById('divContAcq').style.display='block'; document.getElementById('ict_party').innerHTML='<option>Önce Edinim Seç</option>';} else {document.getElementById('divContAcq').style.display='none'; populateComps('ict_party','Grup Şirketi');} }
+        function filterSuppliersByAcq() { const t=document.getElementById('ict_acq_type').value; const s=document.getElementById('ict_party'); s.innerHTML='<option>Seç</option>'; db.companies.filter(c=>c.isActive&&c.type==='Tedarikçi'&&c.acqType===t).forEach(c=>s.innerHTML+=`<option value="${c.name}">${c.name}</option>`); }
+        function addContract(){ const basic=['ict_no','ict_type','ict_party','ict_quota','ict_file','ict_start','ict_end']; if(!validate(basic)) return alert("Eksik bilgi"); const f=document.getElementById('ict_file').files[0].name; let acq=""; if(document.getElementById('ict_type').value==='Dış Kiralama') acq=document.getElementById('ict_acq_type').value; db.contracts.push({id:Date.now(), no:document.getElementById('ict_no').value, type:document.getElementById('ict_type').value, party:document.getElementById('ict_party').value, quota:parseInt(document.getElementById('ict_quota').value), acqType:acq, fileName:f, start:document.getElementById('ict_start').value, end:document.getElementById('ict_end').value, isActive:true}); closeModal('modalContract'); saveDB(); }
+        function openCompModal(){ document.getElementById('modalComp').style.display='flex'; toggleCompFields(); }
+        function toggleCompFields(){ document.getElementById('divCompAcq').style.display = document.getElementById('ico_type').value==='Tedarikçi'?'block':'none'; }
+        function addComp(){ if(!validate(['ico_name','ico_type','ico_code','ico_tax'])) return alert("Eksik"); let a=""; if(document.getElementById('ico_type').value==='Tedarikçi') { a=document.getElementById('ico_acq').value; if(!a) return alert("Hizmet seç"); } db.companies.push({id:Date.now(), name:document.getElementById('ico_name').value.toUpperCase(), type:document.getElementById('ico_type').value, acqType:a, code:document.getElementById('ico_code').value, tax:document.getElementById('ico_tax').value, isActive:true}); closeModal('modalComp'); saveDB(); }
+        function openPerModal(){ populateComps('ip_comp','Grup Şirketi'); document.getElementById('modalPer').style.display='flex'; }
+        function addPer(){ if(!validate(['ip_name','ip_surname','ip_comp','ip_title','ip_mail','ip_phone'])) return alert("Eksik"); db.personnel.push({id:Date.now(), name:document.getElementById('ip_name').value+' '+document.getElementById('ip_surname').value, comp:document.getElementById('ip_comp').value, title:document.getElementById('ip_title').value, mail:document.getElementById('ip_mail').value, phone:document.getElementById('ip_phone').value, isActive:true}); closeModal('modalPer'); saveDB(); }
+        function returnCar(id){ const c=db.cars.find(x=>x.id==id); c.userId=null; c.internalContId=null; c.isTemp=false; saveDB(); }
+        function delItem(t,id){ if(confirm('Sil?')){ db[t]=db[t].filter(x=>x.id!==id); saveDB(); } }
+        function closeModal(id){ document.getElementById(id).style.display='none'; }
+        function populateComps(id,type){ const el=document.getElementById(id); el.innerHTML='<option value="">Seçiniz</option>'; db.companies.filter(c=>c.isActive&&(!type||c.type===type)).forEach(c=>el.innerHTML+=`<option value="${c.name}">${c.name}</option>`); }
+        function getStatusBadge(isActive) { return isActive ? '<span class="badge bg-active">AKTİF</span>' : '<span class="badge bg-passive">PASİF</span>'; }
+        function getActionBtns(type, id, isActive) { return `<div class="action-group"><button class="btn ${isActive?'btn-warn':'btn-primary'}" onclick="toggleStatus('${type}', ${id})">${isActive?'Pasif':'Aktif'}</button><button class="btn btn-danger" onclick="delItem('${type}', ${id})"><i class="fas fa-trash"></i></button></div>`; }
+        function toggleStatus(t,id){const i=db[t].find(x=>x.id===id);i.isActive=!i.isActive;saveDB();}
+        function renderReport(){ const t=document.getElementById('tblReport'); t.innerHTML=''; db.cars.forEach(c=>{ if(!c.isActive)return; let u='-',st='BOŞTA',bdg='bg-bosta',btn=`<button class="btn" onclick="openAssignModal()">Tahsis</button>`; if(c.internalContId){st="GRUP KİRA";bdg="bg-contract";btn=`<button class="btn btn-danger" onclick="returnCar(${c.id})">İade</button>`;} else if(c.userId){const p=db.personnel.find(x=>x.id==c.userId); u=p?p.name:'?'; if(c.isTemp){st="GEÇİCİ";bdg="bg-temp";}else{st="ZİMMET";bdg="bg-active";} btn=`<button class="btn btn-danger" onclick="returnCar(${c.id})">İade</button>`;} t.innerHTML+=`<tr><td>${c.plate}</td><td>${c.owner}</td><td>${u}</td><td><span class="badge ${bdg}">${st}</span></td><td>-</td><td>${btn}</td></tr>`; }); }
+        function renderLeased(){ const t=document.getElementById('tblLeased'); t.innerHTML=''; db.cars.filter(c=>(c.acq==='Leasing'||c.acq==='Kiralık')&&c.isActive).forEach(c=>{ let ci='-',sp='-',en='-'; if(c.externalContId){const ct=db.contracts.find(x=>x.id==c.externalContId);if(ct){ci=ct.no;sp=ct.party;en=ct.end;}} let u=c.userId?db.personnel.find(x=>x.id==c.userId).name:'Boşta'; t.innerHTML+=`<tr><td>${c.plate}</td><td>${sp}</td><td>${ci}</td><td>${en}</td><td>${u}</td><td>${c.acq}</td></tr>`; }); }
+        function renderCars(){const t=document.getElementById('tblCars');t.innerHTML='';db.cars.forEach(c=>{let r=c.isActive?'':'passive-row'; let sellBtn=c.isActive?`<button class="btn btn-sold" onclick="sellCar(${c.id})">Satış</button>`:'<span style="color:red;font-weight:bold;">SATILDI</span>'; t.innerHTML+=`<tr class="${r}"><td>${c.plate}</td><td>${c.brand}</td><td>${c.owner}</td><td>${c.acq}</td><td>${c.km}</td><td>-</td><td>${getStatusBadge(c.isActive)}</td><td><div class="action-group">${getActionBtns('cars',c.id,c.isActive)} ${sellBtn}</div></td></tr>`;});}
+        function renderData(){const tp=document.getElementById('tblPer');tp.innerHTML='';db.personnel.forEach(p=>{let r=p.isActive?'':'passive-row';tp.innerHTML+=`<tr class="${r}"><td>${p.name}</td><td>${p.comp}</td><td>${p.title||'-'}</td><td>${p.phone||'-'}</td><td>${p.mail||'-'}</td><td>${getStatusBadge(p.isActive)}</td><td>${getActionBtns('personnel',p.id,p.isActive)}</td></tr>`}); const tc=document.getElementById('tblComp'); tc.innerHTML=''; db.companies.forEach(c=>{let r=c.isActive?'':'passive-row';tc.innerHTML+=`<tr class="${r}"><td>${c.name}</td><td>${c.type}</td><td>${c.code||'-'}</td><td>${c.tax||'-'}</td><td>${c.acqType||'-'}</td><td>${getStatusBadge(c.isActive)}</td><td>${getActionBtns('companies',c.id,c.isActive)}</td></tr>`;});}
+        function renderContracts(){const t=document.getElementById('tblContracts');t.innerHTML='';db.contracts.forEach(c=>{let r=c.isActive?'':'passive-row';let u=db.cars.filter(x=>x.externalContId===c.id||x.internalContId===c.id).length; let p=c.quota>0?(u/c.quota)*100:0; let b=`<div class="progress-wrapper"><div class="progress-fill" style="width:${p}%; background:${p>=100?'#a4262c':'#107c41'};"></div><div class="progress-text">${u}/${c.quota}</div></div>`; t.innerHTML+=`<tr class="${r}"><td>${c.no}</td><td>${c.type}</td><td>${c.party}</td><td>${c.start}/${c.end}</td><td>${c.quota}</td><td>${b}</td><td>${c.acqType||'-'}</td><td>${c.fileName}</td><td>${getStatusBadge(c.isActive)}</td><td>${getActionBtns('contracts',c.id,c.isActive)}</td></tr>`;});}
+        function populateDetailSelect(){const s=document.getElementById('selDetailPlate');s.innerHTML='<option value="">Seç</option>';db.cars.filter(c=>c.isActive).forEach(c=>s.innerHTML+=`<option value="${c.id}">${c.plate}</option>`);}
+        function loadVehicleDetail(){ const id=document.getElementById('selDetailPlate').value; const c=db.cars.find(x=>x.id==id); const div=document.getElementById('detailView'); if(!c){div.classList.remove('active');return;} div.classList.add('active'); document.getElementById('d_plate').innerText=c.plate; document.getElementById('d_brand_model').innerText=c.brand; document.getElementById('d_acq').innerText=c.acq; document.getElementById('d_owner').innerText=c.owner; document.getElementById('d_status_badge').innerText=c.userId?'DOLU':'BOŞ'; }
+
+        window.onload=function(){renderAll(); updateSidebarStats();}
+    </script>
+</body>
+</html>
